@@ -7,4 +7,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    // Allow ngrok tunnels (a leading dot matches any subdomain, so new tunnel URLs work too).
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
+  },
 })

@@ -1,156 +1,292 @@
-import { ArrowRight, ChevronDown, ChevronRight, Mail, Menu, Phone, Search, X } from "lucide-react";
-import { NAV } from "../../data/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, ChevronDown, Menu, X, Phone } from "lucide-react";
 
-export default function Header({
-  activeSection,
-  goTo,
-  chooseNavChild,
-  chooseService,
-  searchOpen,
-  setSearchOpen,
-  heroSearch,
-  setHeroSearch,
-  menuOpen,
-  setMenuOpen,
-  openDropdown,
-  setOpenDropdown,
-  mobileSection,
-  setMobileSection,
-}) {
+import Logo from "../ui/Logo";
+import Button from "../ui/Button";
+import { mainNav, site } from "../../data/site";
+import { softwareProducts } from "../../data/software";
+import { itCategories } from "../../data/itProducts";
+
+const menus = {
+  software: softwareProducts.map((p) => ({ to: `/software/${p.slug}`, icon: p.icon, title: p.label, text: p.tagline })),
+  hardware: itCategories.map((c) => ({ to: `/it-products/${c.slug}`, icon: c.icon, title: c.name, text: c.tagline })),
+};
+
+export default function Header() {
+  const { pathname } = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(null); // desktop dropdown id
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const closeTimer = useRef();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Close menus on navigation (adjusting state during render, not in an effect)
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(null);
+    setMobileOpen(false);
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setOpen(null);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [mobileOpen]);
+
+  const solid = scrolled || open !== null;
+  // The homepage hero is light, so use dark text there even before scrolling.
+  const onLight = solid || pathname === "/";
+  const show = (id) => { clearTimeout(closeTimer.current); setOpen(id); };
+  const hide = () => { closeTimer.current = setTimeout(() => setOpen(null), 120); };
+
   return (
-    <header className="fixed left-0 top-[36px] sm:top-[34px] z-50 w-full border-b border-white/5 bg-[#080616]/95 shadow-lg shadow-black/30 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ${
+        solid ? "border-b border-slate-200/80 bg-white/90 shadow-[0_8px_30px_-12px_rgb(11_18_32/0.15)] backdrop-blur-xl" : "border-b border-transparent bg-transparent"
+      }`}
+    >
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ink">
+        Skip to content
+      </a>
+      <div className="container-page flex h-[72px] items-center justify-between gap-6">
+        <Logo tone={onLight ? "light" : "dark"} />
 
-        {/* Logo */}
-        <button onClick={() => goTo("home")} className="flex min-w-0 items-center gap-2.5 text-left" aria-label="TechVista — home">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#2F2FE4] to-[#162E93] text-[22px] font-medium text-white shadow-lg">T</span>
-          <span className="leading-none">
-            <span className="block text-[19px] font-medium tracking-tight text-white sm:text-[21px]">
-              Tech<span className="gradient-text">Vista</span>
-            </span>
-            <span className="mt-1 block text-[9px] font-medium uppercase tracking-[0.28em] text-white/80">Solutions</span>
-          </span>
-        </button>
-
-        {/* Desktop Nav */}
-        <nav
-          className="hidden md:flex shrink-0 items-center justify-center gap-0.5"
-          aria-label="Main navigation"
-        >
-          {NAV.map((item) => (
-            <div
-              key={item.id}
-              className="group relative"
-              onMouseEnter={() => item.groups || item.items ? setOpenDropdown(item.id) : setOpenDropdown(null)}
-              onMouseLeave={() => setOpenDropdown(null)}
-            >
-              <button
-                onClick={() => { if (item.groups || item.items) setOpenDropdown(openDropdown === item.id ? null : item.id); else goTo(item.target); }}
-                aria-expanded={openDropdown === item.id}
-                aria-haspopup={item.groups || item.items ? "true" : undefined}
-                className={`relative flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-normal transition ${activeSection === item.id || openDropdown === item.id ? "bg-[#2F2FE4] text-white shadow-md" : "text-white hover:bg-[#2F2FE4]"}`}
-              >
-                {item.label}
-                {(item.groups || item.items) && <ChevronDown size={13} className={`transition ${openDropdown === item.id ? "rotate-180" : ""}`} />}
-              </button>
-
-              {/* Mega Menu Dropdown - Changed Positioning to Right-Aligned to prevent overflow */}
-              {openDropdown === item.id && item.groups && (
-                <div className="absolute left-0 top-full z-50 w-[860px] pt-2">
-                  <div className="rounded-3xl border border-[#2F2FE4] bg-[#080616] p-5 shadow-2xl">
-                    <div className="grid grid-cols-4 gap-5">
-                      {item.groups.map((g) => (
-                        <div key={g.heading}>
-                          <p className="border-b border-[#2F2FE4]/40 pb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-white">{g.heading}</p>
-                          <ul className="mt-3 space-y-1">
-                            {g.items.map((c) => (
-                              <li key={c.label}>
-                                <button onClick={() => chooseNavChild(c)} className="w-full rounded-lg px-2 py-2 text-left text-[13px] font-normal text-white/80 hover:bg-[#2F2FE4] hover:text-white transition-colors">{c.label}</button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
+        {/* Desktop navigation */}
+        <nav aria-label="Main" className="hidden lg:block">
+          <ul className="flex items-center gap-1">
+            {mainNav.map((item) => {
+              const hasMenu = Boolean(item.kind);
+              const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
+              const linkCls = `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-[14px] font-semibold transition-colors ${
+                onLight
+                  ? active ? "text-brand-700" : "text-slate-700 hover:text-ink"
+                  : active ? "text-white" : "text-slate-300 hover:text-white"
+              }`;
+              return (
+                <li key={item.to} className="relative" onMouseEnter={hasMenu ? () => show(item.kind) : undefined} onMouseLeave={hasMenu ? hide : undefined}>
+                  {hasMenu ? (
+                    <div className="flex items-center">
+                      <NavLink to={item.to} className={linkCls}>{item.label}</NavLink>
+                      <button
+                        type="button"
+                        aria-label={`Show ${item.label} menu`}
+                        aria-expanded={open === item.kind}
+                        aria-controls={`menu-${item.kind}`}
+                        onClick={() => setOpen(open === item.kind ? null : item.kind)}
+                        className={`-ml-2.5 grid h-8 w-7 place-items-center rounded-full ${onLight ? "text-slate-500 hover:text-ink" : "text-slate-400 hover:text-white"}`}
+                      >
+                        <ChevronDown size={15} className={`transition-transform duration-200 ${open === item.kind ? "rotate-180" : ""}`} />
+                      </button>
                     </div>
-                    <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#2F2FE4] px-5 py-4 text-sm">
-                      <span className="font-normal text-white">Not sure which product fits? <span className="text-white/80">Tell us your use case.</span></span>
-                      <button onClick={() => chooseService("Request a Quote — IT Infrastructure")} className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#080616] transition hover:scale-105">Get a Quote <ArrowRight size={14} /></button>
-                    </div>
-                  </div>
-                </div>
-              )}
+                  ) : (
+                    <NavLink to={item.to} className={linkCls}>{item.label}</NavLink>
+                  )}
 
-              {/* Normal Dropdown */}
-              {openDropdown === item.id && item.items && !item.groups && (
-                <div className="absolute left-0 top-full z-50 w-64 pt-2">
-                  <div className="rounded-2xl border border-[#2F2FE4] bg-[#080616] p-2 shadow-2xl">
-                    {item.items.map((c) => (
-                      <button key={c.label} onClick={() => chooseNavChild(c)} className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-normal text-white hover:bg-[#2F2FE4] hover:text-white transition-colors">{c.label}<ChevronRight size={14} className="text-white/50" /></button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+                  <AnimatePresence>
+                    {hasMenu && open === item.kind && (
+                      <motion.div
+                        id={`menu-${item.kind}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 6 }}
+                        transition={{ duration: 0.18 }}
+                        className="absolute left-1/2 top-full w-[720px] -translate-x-1/2 pt-3"
+                      >
+                        <DesktopMenu item={item} links={menus[item.kind]} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        {/* Right Actions */}
         <div className="flex items-center gap-2">
-          {searchOpen ? (
-            <form onSubmit={(e) => { e.preventDefault(); setSearchOpen(false); goTo("products"); }} className="flex items-center gap-1 rounded-full border border-[#2F2FE4] bg-[#1A1953] p-1 pl-3">
-              <label className="sr-only" htmlFor="nav-search">Search products</label>
-              <input id="nav-search" autoFocus value={heroSearch} onChange={(e) => setHeroSearch(e.target.value)} placeholder="Search products…" className="w-28 bg-transparent text-sm text-white outline-none placeholder:text-white/50 sm:w-40" />
-              <button type="submit" className="rounded-full bg-[#2F2FE4] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#162E93]">Go</button>
-              <button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10 text-white"><X size={15} /></button>
-            </form>
-          ) : (
-            <button onClick={() => setSearchOpen(true)} aria-label="Search products" className="grid h-10 w-10 place-items-center rounded-full border border-[#2F2FE4] bg-white/10 text-white transition hover:bg-white/20"><Search size={18} /></button>
-          )}
-          <a href="tel:+919000000000" target="_blank" rel="noopener" className="hidden h-10 items-center gap-2 rounded-full border border-[#2F2FE4]/50 bg-[#2F2FE4] px-3.5 text-[13px] font-medium text-white transition hover:bg-[#162E93] md:inline-flex">
-            <Phone size={15} className="text-white" />
-            <span className="hidden lg:inline">+91 90000 00000</span><span className="lg:hidden">Call</span>
-          </a>
-          <button onClick={() => chooseService("Request a Quote — IT Infrastructure")} className="hidden items-center gap-2 rounded-full bg-[#2F2FE4] px-4 py-2.5 text-[13px] font-medium text-white shadow-md hover:bg-white hover:text-[#080616] sm:inline-flex transition-colors">Get a Quote <ArrowRight size={15} /></button>
-          <button onClick={() => setMenuOpen((v) => !v)} className="flex h-11 items-center gap-2 rounded-full border border-white/30 bg-[#2F2FE4] px-3 text-sm font-medium text-white lg:hidden xl:hidden" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}>{menuOpen ? <X size={19} /> : <Menu size={19} />}<span className="hidden sm:inline">MENU</span></button>
+          <span className="hidden sm:block">
+            <Button to="/contact" size="sm" variant={onLight ? "primary" : "light"} arrow>
+              Talk to Our Team
+            </Button>
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+            className={`grid h-10 w-10 place-items-center rounded-full lg:hidden ${onLight ? "text-ink hover:bg-slate-100" : "text-white hover:bg-white/10"}`}
+          >
+            <Menu size={22} />
+          </button>
         </div>
       </div>
 
-      {/* Mobile Menu Overlay - High Z-Index to cover everything */}
-      {menuOpen && (
-        <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#080616] pt-4 text-white lg:hidden">
-          <div className="min-h-full px-4 pb-8 pt-2">
-            <div className="mx-auto flex max-w-3xl items-center justify-between">
-              <span className="flex items-center gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#2F2FE4] to-[#162E93] text-lg font-medium text-white">T</span>
-                <span className="font-medium text-white">Tech<span className="gradient-text">Vista</span> <span className="block text-[9px] tracking-[0.28em] text-white/80">SOLUTIONS</span></span>
-              </span>
-              <button onClick={() => setMenuOpen(false)} aria-label="Close menu" className="grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-[#2F2FE4] text-white"><X size={20} /></button>
-            </div>
-            <p className="mx-auto mt-6 max-w-3xl px-1 py-2 text-[11px] font-medium uppercase tracking-[0.18em] text-white/80">End-to-End Technology Solutions</p>
-            <div className="grid gap-1">
-              {NAV.map((item) => {
-                const hasChildren = !!(item.groups || item.items);
-                const expanded = mobileSection === item.id;
-                const flat = item.groups ? item.groups.flatMap((g) => g.items.map((c) => ({ ...c, label: `${g.heading} — ${c.label}` }))) : (item.items || []);
-                return (
-                  <div key={item.id} className="overflow-hidden rounded-2xl border border-white/20 bg-[#2F2FE4]">
-                    <div className="flex items-center">
-                      <button onClick={() => goTo(item.target)} className="flex-1 px-4 py-4 text-left text-[21px] font-medium leading-tight text-white">{item.label}</button>
-                      {hasChildren && <button onClick={() => setMobileSection(expanded ? null : item.id)} aria-expanded={expanded} aria-label={`Toggle ${item.label}`} className="grid h-11 w-11 place-items-center text-white"><ChevronDown size={18} className={`transition ${expanded ? "rotate-180" : ""}`} /></button>}
-                    </div>
-                    {hasChildren && expanded && <div className="border-t border-white/20 bg-[#080616] px-2 pb-2 pt-1">{flat.map((c) => <button key={c.label} onClick={() => chooseNavChild(c)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-seminormal text-white hover:bg-[#2F2FE4]">{c.label}</button>)}</div>}
-                  </div>
-                );
-              })}
-            </div>
-            <button onClick={() => chooseService("Request a Quote — IT Infrastructure")} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#2F2FE4] px-4 py-3.5 text-sm font-medium text-white">Get a Quote <ArrowRight size={16} /></button>
-            <div className="mt-4 flex flex-wrap gap-3 text-sm font-normal text-white">
-              <a href="tel:+919000000000" target="_blank" rel="noopener" className="flex items-center gap-2"><Phone size={15} className="text-white" /> +91 90000 00000</a>
-              <a href="mailto:info@yourcompany.com" target="_blank" rel="noopener" className="flex items-center gap-2 [overflow-wrap:anywhere]"><Mail size={15} className="text-white" /> info@yourcompany.com</a>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>{mobileOpen && <MobileMenu onClose={() => setMobileOpen(false)} />}</AnimatePresence>
     </header>
+  );
+}
+
+function DesktopMenu({ item, links }) {
+  const isSoftware = item.kind === "software";
+  return (
+    <div className="grid grid-cols-[1fr_220px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-lift)]">
+      <ul className="grid grid-cols-2 gap-1 p-3">
+        {links.map((l) => {
+          const Icon = l.icon;
+          return (
+            <li key={l.to}>
+              <Link to={l.to} className="group flex gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50">
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isSoftware ? "bg-brand-50 text-brand-600" : "bg-cyan-50 text-signal-600"}`}>
+                  <Icon size={18} />
+                </span>
+                <span>
+                  <span className="block text-[14px] font-semibold text-ink">{l.title}</span>
+                  <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-slate-500">{l.text}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className={`flex flex-col justify-between p-5 ${isSoftware ? "bg-brand-50/70" : "bg-slate-50"}`}>
+        <div>
+          <p className="text-[14px] font-semibold text-ink">{item.intro.title}</p>
+          <p className="mt-1.5 text-[13px] leading-snug text-slate-600">{item.intro.text}</p>
+        </div>
+        <div className="mt-6 space-y-2">
+          <Link to={item.to} className="flex items-center gap-1.5 text-[13px] font-semibold text-brand-700 hover:text-brand-600">
+            View overview <ArrowRight size={14} />
+          </Link>
+          {isSoftware ? (
+            <Link to="/contact?type=demo" className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 hover:text-ink">
+              Request a demo <ArrowRight size={14} />
+            </Link>
+          ) : (
+            <Link to="/it-services" className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 hover:text-ink">
+              IT services & AMC <ArrowRight size={14} />
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MobileMenu({ onClose }) {
+  const [expanded, setExpanded] = useState(null);
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      className="fixed inset-0 z-[60] lg:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Site menu"
+    >
+      <div className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={onClose} />
+      <motion.div
+        initial={{ x: "100%" }}
+        animate={{ x: 0 }}
+        exit={{ x: "100%" }}
+        transition={{ type: "spring", damping: 32, stiffness: 320 }}
+        className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col bg-white shadow-2xl"
+      >
+        <div className="flex h-[72px] items-center justify-between border-b border-slate-100 px-5">
+          <Logo onClick={onClose} />
+          <button type="button" onClick={onClose} aria-label="Close menu" className="grid h-10 w-10 place-items-center rounded-full text-ink hover:bg-slate-100">
+            <X size={22} />
+          </button>
+        </div>
+
+        <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-3 py-4">
+          <ul className="space-y-1">
+            <li><MobileLink to="/" onClick={onClose}>Home</MobileLink></li>
+            {mainNav.map((item) => {
+              if (!item.kind) return <li key={item.to}><MobileLink to={item.to} onClick={onClose}>{item.label}</MobileLink></li>;
+              const isOpen = expanded === item.kind;
+              return (
+                <li key={item.to}>
+                  <div className="flex items-center">
+                    <MobileLink to={item.to} onClick={onClose} className="flex-1">{item.label}</MobileLink>
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(isOpen ? null : item.kind)}
+                      aria-expanded={isOpen}
+                      aria-label={`Show ${item.label} pages`}
+                      className="grid h-11 w-11 place-items-center rounded-xl text-slate-500 hover:bg-slate-50"
+                    >
+                      <ChevronDown size={18} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.ul
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden pl-3"
+                      >
+                        {menus[item.kind].map((l) => (
+                          <li key={l.to}>
+                            <Link to={l.to} onClick={onClose} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] text-slate-700 hover:bg-slate-50">
+                              <l.icon size={17} className={item.kind === "software" ? "text-brand-600" : "text-signal-600"} />
+                              {l.title}
+                            </Link>
+                          </li>
+                        ))}
+                      </motion.ul>
+                    )}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+            <li><MobileLink to="/contact" onClick={onClose}>Contact</MobileLink></li>
+          </ul>
+        </nav>
+
+        <div className="space-y-3 border-t border-slate-100 p-5">
+          <Button to="/contact?type=demo" onClick={onClose} className="w-full" arrow>Request a Software Demo</Button>
+          <Button to="/contact?type=quote" onClick={onClose} variant="outline" className="w-full">Enquire About IT Products</Button>
+          <a href={site.phone.href} className="flex items-center justify-center gap-2 pt-1 text-sm font-semibold text-slate-600">
+            <Phone size={15} /> {site.phone.display}
+          </a>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function MobileLink({ to, onClick, className = "", children }) {
+  return (
+    <NavLink
+      to={to}
+      end={to === "/"}
+      onClick={onClick}
+      className={({ isActive }) =>
+        `block rounded-xl px-3 py-3 text-[17px] font-semibold ${isActive ? "bg-brand-50 text-brand-700" : "text-ink hover:bg-slate-50"} ${className}`
+      }
+    >
+      {children}
+    </NavLink>
   );
 }
